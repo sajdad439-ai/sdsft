@@ -18,7 +18,7 @@ permissions:
 jobs:
   build:
     name: Compile & package
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 75
 
     steps:
@@ -50,9 +50,6 @@ jobs:
       - name: Fetch store branding
         run: |
           set -euo pipefail
-          # The exact store logo: splash screen + URL icons. The repo ships a
-          # generated placeholder mark; this step overwrites it with the real
-          # asset. If the download fails the placeholder keeps the build green.
           URL="https://i.postimg.cc/ZK45qXtF/5EFE5939-F8E2-4690-9D55-42D56960DA8B.png"
           DEST="ios/Ksign/Resources/Assets.xcassets/StoreLogo.imageset/logo.png"
           if curl -fsSL --max-time 60 "$URL" -o /tmp/store-logo; then
