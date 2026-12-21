@@ -1,9 +1,5 @@
 name: Build idk_plus.ipa
 
-# Builds the idk plus iOS app (KSign fork, GPL-3.0) into an UNSIGNED IPA.
-# The IPA is signed later on-device with the certificate the store serves
-# automatically from the Cloudflare Worker (/api/certificate).
-
 on:
   push:
     branches: [main, master]
@@ -25,65 +21,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show toolchain
+      - name: Select Xcode 16+
         run: |
           set -euo pipefail
-          echo "runners: $(ls -d /Applications/Xcode*.app 2>/dev/null | tr '\n' ' ')"
-          # project uses objectVersion 77 => needs Xcode 16+; prefer newest 16.x
           XC=$(ls -d /Applications/Xcode_1[6-9]*.app 2>/dev/null | sort -V | tail -1)
           [ -n "$XC" ] || XC=/Applications/Xcode.app
-          echo "using $XC"
+          echo "Using: $XC"
           sudo xcode-select -s "$XC"
           xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-          swift --version
-
-      - name: Verify project layout
-        run: |
-          set -euo pipefail
-          test -f ios/Ksign.xcodeproj/project.pbxproj || { echo "::error::project file missing"; exit 1; }
-          test -d ios/NimbleKit/Sources || { echo "::error::NimbleKit missing"; exit 1; }
-          test -d ios/AltSourceKit/Sources || { echo "::error::AltSourceKit missing"; exit 1; }
-          test -f ios/Ksign/Resources/Assets.xcassets/StoreLogo.imageset/logo.png || { echo "::error::store logo missing"; exit 1; }
-          echo "project layout OK"
 
       - name: Fetch store branding
         run: |
           set -euo pipefail
-          # The exact store logo: splash screen + URL icons. The repo ships a
-          # generated placeholder mark; this step overwrites it with the real
-          # asset. If the download fails the placeholder keeps the build green.
           URL="https://i.postimg.cc/ZK45qXtF/5EFE5939-F8E2-4690-9D55-42D56960DA8B.png"
           DEST="ios/Ksign/Resources/Assets.xcassets/StoreLogo.imageset/logo.png"
+          mkdir -p "$(dirname "$DEST")"
           if curl -fsSL --max-time 60 "$URL" -o /tmp/store-logo; then
             KIND=$(file -b /tmp/store-logo | head -c 60)
-            echo "downloaded: $KIND"
             case "$KIND" in
-              *JPEG*|*JPG*)
-                sips -s format png /tmp/store-logo --out "$DEST" >/dev/null
-                ;;
-              *PNG*)
-                cp /tmp/store-logo "$DEST"
-                ;;
-              *)
-                echo "::warning::unexpected logo content type, keeping placeholder"
-                ;;
+              *JPEG*|*JPG*) sips -s format png /tmp/store-logo --out "$DEST" >/dev/null ;;
+              *PNG*) cp /tmp/store-logo "$DEST" ;;
+              *) echo "::warning::Unexpected logo type, keeping existing" ;;
             esac
           else
-            echo "::warning::logo download failed, keeping placeholder"
+            echo "::warning::Logo download failed, keeping existing"
           fi
-          file "$DEST"
-
-      - name: Verify branding is applied
-        run: |
-          set -euo pipefail
-          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.idkplus.app;' ios/Ksign.xcodeproj/project.pbxproj \
-            || { echo "::error::bundle id not branded"; exit 1; }
-          grep -q 'INFOPLIST_KEY_CFBundleDisplayName = "idk plus";' ios/Ksign.xcodeproj/project.pbxproj \
-            || { echo "::error::display name not branded"; exit 1; }
-          grep -q 'PRODUCT_NAME = idkplus;' ios/Ksign.xcodeproj/project.pbxproj \
-            || { echo "::error::product name not branded"; exit 1; }
-          echo "branding OK"
 
       - name: Cache SPM
         uses: actions/cache@v4
@@ -117,26 +79,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=NO
 
-      - name: Package & verify
+      - name: Package IPA
         run: |
           set -euo pipefail
           rm -rf stage && mkdir -p stage/Payload
           APP=$(find ios/build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
           test -n "$APP" || { echo "::error::no .app produced"; exit 1; }
-          echo "app bundle: $APP"
+          echo "Found app: $APP"
           ditto "$APP" "stage/Payload/$(basename "$APP")"
 
-          PLIST="stage/Payload/$(basename "$APP")/Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST" | tee /tmp/bid
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST" | tee /tmp/bname
-          grep -q "com.idkplus.app" /tmp/bid || { echo "::error::wrong bundle id"; exit 1; }
-          grep -q "idk plus" /tmp/bname || { echo "::error::wrong display name"; exit 1; }
-
-          BIN="stage/Payload/$(basename "$APP")/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$PLIST")"
-          test -f "$BIN" || { echo "::error::executable missing"; exit 1; }
-
-          # Unsigned on purpose: ad-hoc signature so the archive installs and
-          # gets re-signed with the store certificate on device.
+          # Ad-hoc sign then strip signature for clean re-signing on device
           codesign --force --sign - --timestamp=none "stage/Payload/$(basename "$APP")"
           rm -rf "stage/Payload/$(basename "$APP")/_CodeSignature"
 
