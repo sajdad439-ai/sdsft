@@ -1,0 +1,23 @@
+# =============================================================================
+# idk plus — Cloudflare Worker
+# -----------------------------------------------------------------------------
+# The KV namespace id is injected by scripts/deploy.sh (or the GitHub Actions
+# workflow). Run `./scripts/deploy.sh` once to create the SUBSCRIBERS namespace
+# and fill the id in.
+# =============================================================================
+name = "idk-plus"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+workers_dev = true
+# A custom domain can be added later, e.g.:
+# [[routes]]
+# pattern = "store.example.com/*"
+# zone_name = "example.com"
+
+[[kv_namespaces]]
+binding = "SUBSCRIBERS"
+id = "__KV_NAMESPACE_ID__"
+
+[observability]
+enabled = true
+head_sampling_rate = 1

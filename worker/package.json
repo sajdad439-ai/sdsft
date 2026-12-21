@@ -1,0 +1,16 @@
+{
+  "name": "idk-plus-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "idk plus — Cloudflare Worker + KV (UDID enrolment, subscription check, admin API, storefront)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "bash scripts/deploy.sh",
+    "kv:setup": "node scripts/setup-kv.mjs",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
