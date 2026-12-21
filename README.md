@@ -67,4 +67,4 @@ cd worker && npm test   # 14 اختبار لعقد الـ API على KV وهمي
 
 ## الترخيص
 
-مشروع iOS مبني على KSign / Feather المرخّصَين GPL-3.0 — انظر`ios/LICENSE`.
+مشروع iOS مبني على KSign / Feather المرخّصَين GPL-3.0 — انظر `ios/LICENSE`.
