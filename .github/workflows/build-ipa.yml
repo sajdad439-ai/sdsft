@@ -1,4 +1,4 @@
-name: Build idk_plus.ipa
+ name: Build idk_plus.ipa
 
 # Builds the idk plus iOS app (KSign fork, GPL-3.0) into an UNSIGNED IPA.
 # The IPA is signed later on-device with the certificate the store serves
